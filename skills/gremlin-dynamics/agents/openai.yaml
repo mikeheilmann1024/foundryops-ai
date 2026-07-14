@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gremlin Dynamics"
+  short_description: "Operate Dynamics safely through g-gremlin"
+  default_prompt: "Use $gremlin-dynamics to handle this Dynamics task with explicit environment verification and reviewed apply controls."
