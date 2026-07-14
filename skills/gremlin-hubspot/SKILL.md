@@ -1,79 +1,77 @@
 ---
 name: gremlin-hubspot
-description: HubSpot operations via g-gremlin CLI - properties, lists, pipelines, workflows, packs, snapshots, and infra-as-code. Use instead of raw HubSpot API calls to get snapshots, reviewed plan verification, before/after diffs, and rollback support. Use when working with HubSpot portals, properties, lists, pipelines, workflows, or HubSpot data operations.
+description: HubSpot operations through g-gremlin, including OAuth and PAT authentication, credential-source diagnosis, portal verification, CRM reads and writes, properties, lists, pipelines, workflows, snapshots, and packs. Use for any HubSpot portal or API task, especially 401/403 investigation, profile selection, reauthentication, or a planned mutation. Apply the shared gremlin-crm-safety write contract.
 ---
 
-## HubSpot via g-gremlin
+# HubSpot through g-gremlin
 
-Do not use raw HubSpot API calls when a `g-gremlin hubspot` command exists. See `gremlin-crm-safety` for the shared anti-bypass policy.
+Use `g-gremlin hubspot` instead of raw HubSpot API calls whenever a wrapper exists. Apply `gremlin-crm-safety` to every remote write.
 
-### Quick start
+## Verify auth and portal identity
+
+Never assume that a named profile, successful OAuth browser page, or healthy doctor result means the intended credential won. Before work, and again immediately before apply, run:
 
 ```bash
-g-gremlin hubspot oauth connect               # browser OAuth
-g-gremlin hubspot connect --access-token <PAT>  # PAT fallback for CI/agents
-g-gremlin hubspot whoami --json
+g-gremlin auth explain hubspot --surface runtime --profile <profile> --json
+g-gremlin hubspot --profile <profile> whoami --json
+g-gremlin hubspot --profile <profile> doctor --json
 ```
 
-### Auth
+Confirm the resolver's selected source, credential mode, profile, and live portal ID. A PAT-backed job should report a local/PAT source; an OAuth-backed job should report the expected server session. Stop if the selected source or portal differs from the requested client.
+
+### Browser OAuth
 
 ```bash
 g-gremlin hubspot oauth connect
-g-gremlin hubspot connect --access-token <PAT>
-g-gremlin hubspot auth list
-g-gremlin hubspot auth use <profile>
+g-gremlin hubspot oauth status --json
+g-gremlin auth explain hubspot --surface runtime --profile default --json
+g-gremlin hubspot whoami --json
 ```
 
-### Infra-as-code: snapshot -> pack -> apply
+Use the default FoundryOps API base, `https://api.foundryops.io`. Do not substitute an application UI domain. Treat browser completion as bootstrap only; the runtime checks above determine whether authentication is actually usable.
+
+### Private App token profile
+
+Load the PAT into a temporary process environment without printing it, then store it in a named profile:
 
 ```bash
-g-gremlin hubspot snapshot --out snapshots/baseline
-g-gremlin hubspot pack init partner_deal_reg
-g-gremlin hubspot pack plan partner_deal_reg --json
-# Review the emitted plan_hash or saved plan.json artifact
-g-gremlin hubspot pack apply partner_deal_reg --yes --plan-hash HASH
-g-gremlin hubspot compare-snapshots snapshots/baseline partner_deal_reg/artifacts/<ts>/after_snapshot --json
-g-gremlin hubspot pack doctor partner_deal_reg --json
+g-gremlin hubspot --profile <profile> connect --access-token <token-from-secure-environment> --no-set-current
+g-gremlin auth explain hubspot --surface runtime --profile <profile> --json
+g-gremlin hubspot --profile <profile> whoami --json
 ```
 
-If the pack sets `options.require_plan_hash: true` in `pack.yaml`, `--plan-hash` is mandatory on apply.
+Do not treat `--profile` as proof that the PAT was selected. Verify the resolver output and portal identity. Avoid changing the global current profile for client-specific automation; pass `--profile` explicitly on every command.
 
-### Key groups
+## Diagnose 401 and 403 responses
 
-Use `g-gremlin help hubspot --json` to discover the current surface. Common groups include:
+1. Run `auth explain` for the exact profile and runtime surface.
+2. Run `whoami`, then a minimal read against the same object type used by the failing job.
+3. Treat `401` primarily as invalid, expired, or incorrectly selected credentials. Inspect resolution and refresh state before starting another OAuth flow.
+4. Treat `403` primarily as a scope, subscription, object-access, or endpoint capability problem. Do not loop on reauthentication until credential source and portal are confirmed.
+5. Distinguish an optional doctor capability failure from failure of the required job path. Record both results.
 
-- `hubspot props`
-- `hubspot lists`
-- `hubspot pipelines`
-- `hubspot workflows`
-- `hubspot associations`
-- `hubspot pack`
-
-### Profiles
+## Snapshot and pack workflow
 
 ```bash
-g-gremlin hubspot --profile staging <command>
+g-gremlin hubspot --profile <profile> snapshot --out snapshots/baseline
+g-gremlin hubspot --profile <profile> pack init partner_deal_reg
+g-gremlin hubspot --profile <profile> pack plan partner_deal_reg --json
+# Review target, counts, destructive operations, artifact, and plan_hash.
+g-gremlin hubspot --profile <profile> pack apply partner_deal_reg --yes --plan-hash HASH
+g-gremlin hubspot --profile <profile> compare-snapshots snapshots/baseline partner_deal_reg/artifacts/<ts>/after_snapshot --json
+g-gremlin hubspot --profile <profile> pack doctor partner_deal_reg --json
 ```
 
-### Common flags
+Set `options.require_plan_hash: true` in AI/CI managed `pack.yaml` files. Pack apply writes before/after snapshots and some component backups, but there is no universal HubSpot pack rollback command. Identify the component-specific recovery path before destructive work.
 
-- `--profile <name>` overrides the current HubSpot profile.
-- `--json` enables machine-readable output where supported.
-- `--plan <path>` applies a specific saved `plan.json` artifact.
-- `--plan-hash <hash>` verifies the reviewed plan before apply.
-- `--yes` is required for pack apply.
-- `--apply` is used by command groups that default to dry-run previews.
+Commands that use `--apply` default to preview or dry-run. Review their preview and verify the target portal before rerunning with `--apply`.
 
-### Exit codes
-
-- `0` success
-- `1` issues found
-- `2` usage error or missing prerequisites
-- `3` remote or API error
-
-### Deep help
+## Discovery
 
 ```bash
+g-gremlin help hubspot --json
 g-gremlin help hubspot pack plan --json
-g-gremlin help --json --full
+g-gremlin hubspot --help
 ```
+
+Common groups include `props`, `lists`, `pipelines`, `workflows`, `associations`, `objects`, `pull`, `upsert`, and `pack`.

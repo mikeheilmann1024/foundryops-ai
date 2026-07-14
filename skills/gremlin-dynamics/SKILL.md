@@ -1,68 +1,60 @@
 ---
 name: gremlin-dynamics
-description: Dynamics 365 / Power Platform operations via g-gremlin CLI - auth management, solution snapshots, snapshot comparison, and pack workflows. Use instead of raw `pac` CLI calls to get snapshots, reviewed plan verification, before/after diffs, and receipt generation. Use when working with Dynamics 365, Power Platform, Dataverse, or `pac` CLI operations.
+description: Dynamics 365, Dataverse, and Power Platform operations through g-gremlin, including auth selection, environment verification, solution snapshots, comparison, and planned pack workflows. Use instead of raw pac CLI calls for Dynamics administration, investigation, deployment, or mutation. Apply the shared gremlin-crm-safety write contract.
 ---
 
-## Dynamics 365 via g-gremlin
+# Dynamics 365 through g-gremlin
 
-Do not use `pac` directly when a `g-gremlin dynamics` command exists. See `gremlin-crm-safety` for the shared anti-bypass policy.
+Use `g-gremlin dynamics` instead of `pac` whenever a wrapper exists. Apply `gremlin-crm-safety` to every remote write.
 
-### Quick start
+## Verify auth and environment
 
 ```bash
 g-gremlin dynamics doctor --json
-g-gremlin dynamics whoami --json
 g-gremlin dynamics auth list --json
-```
-
-### Auth management
-
-```bash
-g-gremlin dynamics auth list --json
-g-gremlin dynamics auth use 2
 g-gremlin dynamics auth status --json
+g-gremlin dynamics whoami --json
 ```
 
-### Snapshots
+Confirm the selected profile and live environment URL before planning and immediately before apply. Do not infer the target from an auth-list index or a previously current environment.
+
+Use `g-gremlin dynamics auth use <index>` only after matching the displayed environment and tenant. Pass `--profile` and `--environment`/`--env` explicitly when the command supports them.
+
+## Snapshots
 
 ```bash
 g-gremlin dynamics snapshot --solution MySolution --out ./snap --json
 g-gremlin dynamics compare-snapshots snap_a snap_b --json
 ```
 
-### Packs
+Treat snapshots as recovery and comparison evidence, not proof of automatic rollback support.
+
+## Planned pack workflow
 
 ```bash
 g-gremlin dynamics pack init my_pack
 g-gremlin dynamics pack plan my_pack --json
-# Review the emitted plan_hash or saved plan.json artifact
+# Review environment, changes, destructive operations, artifact, and plan_hash.
 g-gremlin dynamics pack apply my_pack --yes --plan-hash HASH
 g-gremlin dynamics pack doctor my_pack --json
 ```
 
-If the pack sets `options.require_plan_hash: true` in `pack.yaml`, `--plan-hash` is mandatory on apply.
+Set `options.require_plan_hash: true` in AI/CI managed `pack.yaml` files. Even where the CLI accepts `--yes` without a hash, always pass the hash returned by the reviewed plan.
 
-Do not use `pac solution import` directly. That bypasses the g-gremlin planning and receipt flow.
+Do not use `pac solution import` directly unless the current user explicitly authorizes a break-glass path and the shared safety skill's preimage, target, and receipt requirements are satisfied.
 
-### Common flags
+## Common flags
 
-- `--profile <name>` overrides the current Dynamics profile.
-- `--environment <url>` or `--env <url>` overrides the target environment.
-- `--json` enables machine-readable output where supported.
-- `--plan <path>` applies a specific saved `plan.json` artifact.
-- `--plan-hash <hash>` verifies the reviewed plan before apply.
-- `--yes` is required for pack apply.
+- `--profile <name>` selects a Dynamics profile where supported.
+- `--environment <url>` or `--env <url>` selects the target environment where supported.
+- `--plan <path>` selects a saved `plan.json` artifact.
+- `--plan-hash <hash>` binds apply to the reviewed plan.
+- `--yes` authorizes pack execution but does not prove plan review.
 
-### Exit codes
-
-- `0` success
-- `1` issues found
-- `2` usage error or missing prerequisites
-- `3` remote or API error
-
-### Deep help
+## Discovery
 
 ```bash
+g-gremlin help dynamics --json
 g-gremlin help dynamics pack plan --json
-g-gremlin help --json --full
+g-gremlin dynamics --help
 ```

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gremlin Salesforce"
+  short_description: "Operate Salesforce safely through g-gremlin"
+  default_prompt: "Use $gremlin-salesforce to handle this Salesforce task with explicit org verification and reviewed apply controls."

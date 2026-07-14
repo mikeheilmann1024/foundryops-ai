@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gremlin CRM Safety"
+  short_description: "Route CRM operations through Gremlin safely"
+  default_prompt: "Use $gremlin-crm-safety to plan and verify this CRM operation without bypassing Gremlin controls."

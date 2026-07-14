@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gremlin HubSpot"
+  short_description: "Operate HubSpot safely through g-gremlin"
+  default_prompt: "Use $gremlin-hubspot to handle this HubSpot task with explicit credential and portal verification."
